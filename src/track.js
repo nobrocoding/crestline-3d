@@ -433,14 +433,19 @@ export class TrackSystem {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setAttribute('uv1', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
 
+    this.textures.trailAO.channel = 1;
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: this.textures.trailMap,
-      bumpMap: this.textures.trailBump,
-      bumpScale: 0.35,
+      normalMap: this.textures.trailNormal,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: this.textures.trailRoughness,
+      aoMap: this.textures.trailAO,
+      aoMapIntensity: 0.78,
       roughness: 0.78,
       metalness: 0.04,
       side: THREE.DoubleSide
@@ -454,7 +459,17 @@ export class TrackSystem {
   }
 
   _buildProps(group, lap, features) {
-    const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.woodMap, roughness: 0.85, metalness: 0.05 });
+    this.textures.woodAO.channel = 0;
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: this.textures.woodMap,
+      normalMap: this.textures.woodNormal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: this.textures.woodRoughness,
+      aoMap: this.textures.woodAO,
+      aoMapIntensity: 0.72,
+      roughness: 0.85,
+      metalness: 0.05
+    });
     const postMat = new THREE.MeshStandardMaterial({ color: 0x6f4b30, roughness: 0.9 });
     const redMarkMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.5 });
     const puddleMat = new THREE.MeshStandardMaterial({
