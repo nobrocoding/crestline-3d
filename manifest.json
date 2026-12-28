@@ -1,0 +1,10 @@
+{
+  "name": "Crestline 3D",
+  "short_name": "Crestline",
+  "description": "Third-person 3D mountain bike race across Snowy Cliff, Rainy Forest, Open Plains, Sand Dunes, and Autumn Canyon.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#101820",
+  "theme_color": "#14202c"
+}

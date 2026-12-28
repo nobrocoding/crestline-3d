@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#14202c" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Crestline — 3D Mountain Bike Race</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Subtle Rain & Mud Splatter Lens Overlay (activates in Rainy Forest) -->
+    <div id="rainLens" class="rain-lens"></div>
+    <div id="mudLens" class="mud-lens"></div>
+    <!-- GoPro Helmet Lens Rounded Vignette & High-Speed Edge Blur -->
+    <div id="speedVignette" class="speed-vignette"></div>
+
+    <!-- Title Screen Overlay (3P Rear Trailhead Lineup) -->
+    <div id="titleOverlay" class="overlay title-overlay">
+      <div class="title-block">
+        <h1 class="game-title">CRESTLINE</h1>
+        <p class="game-subtitle">Snowy Cliff · Rainy Forest · Plains · Sand Dunes · Autumn Canyon</p>
+        <div class="mode-buttons">
+          <button id="btnNormal" class="pill-btn primary-btn" type="button">
+            <span>NORMAL RACE</span>
+            <small>5 Biomes · Finish Without Crashing</small>
+          </button>
+          <button id="btnInfinite" class="pill-btn secondary-btn" type="button">
+            <span>INFINITE LOOP</span>
+            <small>Loop Back to Snow · New Forest Map Each Lap</small>
+          </button>
+        </div>
+        <div id="bestRecords" class="best-records hidden"></div>
+        <div class="controls-strip">
+          <span><kbd>W</kbd>/<kbd>↑</kbd> Pedal</span>
+          <span><kbd>S</kbd>/<kbd>↓</kbd> Brake</span>
+          <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Steer &amp; Lean</span>
+          <span><kbd>Space</kbd> Hop</span>
+          <span><kbd>C</kbd> Camera</span>
+          <span>Gamepad Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3-2-1-GO Race Countdown Overlay -->
+    <div id="countdownOverlay" class="countdown-overlay hidden">
+      <span id="countdownText">3</span>
+    </div>
+
+    <!-- Minimal GoPro Helmet-Cam HUD (matches reference screenshots!) -->
+    <div id="hud" class="hud hidden">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <!-- Top-left: Stopwatch Timer + Pink/Mint Ghost Gap -->
+        <div class="timer-block">
+          <div id="timerValue" class="timer-value">0:00.00</div>
+          <div class="timer-meta">
+            <span id="ghostDelta" class="ghost-delta">+0.00 s</span>
+            <span id="posInline" class="pos-inline">POS <strong id="posRank">1</strong>/4</span>
+            <span id="lapChip" class="lap-chip hidden">LAP 1</span>
+          </div>
+          <div id="biomeChip" class="biome-tag">SNOWY CLIFF</div>
+        </div>
+
+        <div class="top-center">
+          <div class="compass-bar hidden" id="compassBar">
+            <span id="compassStrip">NW · N · NE · E · SE</span>
+          </div>
+          <div id="flowToast" class="toast flow-toast hidden">FLOW BOOST!</div>
+          <div id="draftToast" class="toast draft-toast hidden">DRAFTING</div>
+        </div>
+
+        <!-- Top-right: Thin white wavy mountain line with White (You) & Pink (Ghost) dots + quick icons -->
+        <div class="hud-right-col">
+          <div class="elevation-mini">
+            <canvas id="elevCanvas" width="220" height="58"></canvas>
+          </div>
+          <div class="hud-right">
+            <div class="metric-pill" id="distPill">0 m</div>
+            <button id="btnCam" class="icon-btn text-icon" type="button" title="Camera Mode (C)" aria-label="Switch Camera">1P</button>
+            <button id="btnQuality" class="icon-btn text-icon" type="button" title="Graphics Quality" aria-label="Toggle Graphics Quality">HI</button>
+            <button id="btnMusic" class="icon-btn text-icon" type="button" title="Toggle Music" aria-label="Toggle Music">♪</button>
+            <button id="btnMute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+            <button id="btnPause" class="icon-btn" type="button" title="Pause (P)" aria-label="Pause">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Bar (matches GoPro reference: Heart Rate bottom-left, crisp bare km/h bottom-right!) -->
+      <div class="hud-bottom">
+        <div class="hr-block">
+          <div class="hr-row">
+            <span id="hrValue" class="hr-value">132</span>
+            <span class="hr-label">bpm</span>
+          </div>
+          <div class="stamina-thin">
+            <div id="staminaFill" class="stamina-thin-fill"></div>
+          </div>
+        </div>
+
+        <div id="hudHint" class="hud-hint">
+          <kbd>W/↑</kbd> Pedal · <kbd>S/↓</kbd> Brake · <kbd>A/D</kbd> Steer · <kbd>Space</kbd> Hop · <kbd>C</kbd> 1P/3P
+        </div>
+
+        <div class="speed-bare">
+          <span id="speedValue">0</span>
+          <small>km/h</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touchControls" class="touch-controls hidden">
+      <div class="touch-group">
+        <button id="tLeft" class="touch-btn" type="button" aria-label="Steer Left">◀</button>
+        <button id="tRight" class="touch-btn" type="button" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-group">
+        <button id="tBrake" class="touch-btn brake" type="button" aria-label="Brake">BRAKE</button>
+        <button id="tHop" class="touch-btn hop" type="button" aria-label="Hop">HOP</button>
+        <button id="tPedal" class="touch-btn pedal" type="button" aria-label="Pedal">PEDAL</button>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pauseOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <h2>PAUSED</h2>
+        <p class="modal-sub">Catch your breath on the ridge.</p>
+        <div class="volume-row">
+          <label for="volSlider">VOLUME</label>
+          <input id="volSlider" type="range" min="0" max="100" value="75" />
+          <span id="volPct">75%</span>
+        </div>
+        <div class="modal-actions">
+          <button id="btnResume" class="pill-btn primary-btn" type="button">RESUME</button>
+          <button id="btnRestartPause" class="pill-btn secondary-btn" type="button">RESTART</button>
+          <button id="btnMenuPause" class="pill-btn ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finish / Crash Result Modal -->
+    <div id="resultOverlay" class="overlay modal-overlay hidden">
+      <div class="modal-card result-card">
+        <div id="resultBadge" class="result-badge">FINISH</div>
+        <h2 id="resultTitle">1st Place!</h2>
+        <p id="resultSub" class="modal-sub">Clean run across all 5 biomes.</p>
+        <div class="stats-grid">
+          <div class="stat"><span class="stat-label">POSITION</span><strong id="statPos">1/4</strong></div>
+          <div class="stat"><span class="stat-label">TIME</span><strong id="statTime">0:00</strong></div>
+          <div class="stat"><span class="stat-label">DISTANCE</span><strong id="statDist">0 m</strong></div>
+          <div class="stat"><span class="stat-label">TOP SPEED</span><strong id="statTop">0 km/h</strong></div>
+          <div class="stat"><span class="stat-label">FLOW BOOSTS</span><strong id="statFlow">0</strong></div>
+          <div class="stat"><span class="stat-label" id="statExtraLabel">MODE</span><strong id="statExtra">Normal</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btnPlayAgain" class="pill-btn primary-btn" type="button">RACE AGAIN</button>
+          <button id="btnSwitchMode" class="pill-btn secondary-btn" type="button">TRY INFINITE LOOP</button>
+          <button id="btnMenuResult" class="pill-btn ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
