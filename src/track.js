@@ -17,6 +17,41 @@ function hash(n) {
   return s - Math.floor(s);
 }
 
+/** 2D smooth value noise + ridged FBM for organic procedural 3D terrain sculpting! */
+function noise2(x, y) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const h = (a, b) => hash(a * 19.19 + b * 73.73);
+  const n00 = h(ix, iy);
+  const n10 = h(ix + 1, iy);
+  const n01 = h(ix, iy + 1);
+  const n11 = h(ix + 1, iy + 1);
+  return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v);
+}
+
+function terrainFBM(x, y, octaves = 4) {
+  let sum = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += noise2(x * freq, y * freq) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.04;
+  }
+  return sum / norm;
+}
+
+function ridgedFBM(x, y) {
+  const n = terrainFBM(x, y, 4);
+  return 1.0 - Math.abs(n * 2.0 - 1.0);
+}
+
 /**
  * Computes lateral centerline X(s) and elevation Y(s) with smooth loop seams at every LAP_LEN.
  * Track advances forward along -Z (`z = -s`), so +X is screen-right and -X is screen-left!
@@ -384,20 +419,31 @@ export class TrackSystem {
         const idx = r * nc + c;
         let yExtra = col.yOff;
 
-        // Sculpt dramatic outer mountain silhouette per biome
-        if (Math.abs(col.lat) > 15) {
-          const wave = Math.sin(globalS * 0.032 + c * 1.4) * 5.2 + Math.cos(globalS * 0.014 - c) * 6.5;
+        // Sculpt organic procedural FBM terrain per biome (ridged peaks, gullies, dune waves & canyon walls!)
+        if (Math.abs(col.lat) > 8.5) {
+          const distRatio = clamp((Math.abs(col.lat) - 8.5) / 86.0, 0, 1);
+          const nx = globalS * 0.018;
+          const nz = col.lat * 0.032;
+          const fbmVal = terrainFBM(nx, nz, 4);
+          const ridgeVal = ridgedFBM(nx * 0.85, nz * 1.15);
+
           if (b.idx === 0 || (b.idx === 4 && b.t > 0.5)) {
-            // Steep slate wall on left, dramatic alpine drop-off on right!
-            yExtra = col.lat < 0 ? col.yOff * 1.4 + Math.abs(wave) * 1.3 : col.yOff * 1.25 - Math.abs(wave) * 0.9;
+            // Knife-edge Snowy Cliff ridge — sheer jagged alpine drop-off on both sides!
+            yExtra = -distRatio * 44.0 + ridgeVal * 18.0 * distRatio + (fbmVal - 0.5) * 9.0 * distRatio;
           } else if (b.idx === 3) {
-            // Sweeping golden dune ridges rolling to the horizon
-            yExtra = wave * 1.3 + Math.sin(c * 0.8 + globalS * 0.02) * 8;
+            // Sweeping domain-warped desert sand dune ridges
+            const warp = fbmVal * 2.8;
+            yExtra = Math.sin(nx * 5.2 + warp + col.lat * 0.08) * 14.0 * distRatio + (fbmVal - 0.45) * 8.0;
           } else if (b.idx === 2) {
-            // Gently rolling vast open plains!
-            yExtra = wave * 0.45 + (col.lat < 0 ? 4 : -2);
+            // Vast gently undulating Open Plains meadows
+            yExtra = (fbmVal - 0.48) * 14.0 * distRatio;
+          } else if (b.idx === 1) {
+            // Deep Rainy Forest steep enclosed valley banks
+            yExtra = col.yOff * 0.65 + (fbmVal - 0.42) * 16.0 * distRatio + (distRatio * distRatio) * 14.0;
           } else {
-            yExtra += wave * 0.85;
+            // Autumn Canyon terraced cliff ledges
+            const terrace = Math.round(fbmVal * 4.0) / 4.0;
+            yExtra = col.yOff * 0.8 + terrace * 24.0 * distRatio + ridgeVal * 8.0 * distRatio;
           }
         } else if (col.zone === 'trail') {
           yExtra -= bridgeDip;

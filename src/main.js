@@ -107,6 +107,30 @@ const track = new TrackSystem(scene, textures, 'normal');
 const atmosphere = new Atmosphere(scene, textures);
 const audio = new SoundEngine();
 
+// Real-time PMREM Environment Reflection Map (gives crisp glossy sky/sun reflections on wet mud, puddles, bike rotors & blue fork knobs!)
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+let lastEnvBiome = '';
+function refreshEnvReflections(biome) {
+  if (biome.id === lastEnvBiome && envRT) return;
+  lastEnvBiome = biome.id;
+  const envScene = new THREE.Scene();
+  const top = new THREE.Color(...biome.skyTop);
+  const bot = new THREE.Color(...biome.skyBot);
+  envScene.background = bot.clone().lerp(top, 0.45);
+  const sunBall = new THREE.Mesh(
+    new THREE.SphereGeometry(2.5, 12, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(...biome.sunColor).multiplyScalar(biome.id === 'rain' ? 1.4 : 4.2) })
+  );
+  sunBall.position.set(14, 12, -24);
+  envScene.add(sunBall);
+  const nextRT = pmrem.fromScene(envScene, 0.04);
+  if (envRT) envRT.dispose();
+  envRT = nextRT;
+  scene.environment = envRT.texture;
+}
+refreshEnvReflections(getBiomeState(0, 'normal'));
+
 // Glowing Pink/Red Target Ghost Rider (races ahead along the exact mountain line!)
 const ghostMesh = createGhostMesh();
 scene.add(ghostMesh.root);
@@ -756,6 +780,7 @@ function animate(ts) {
     }
     track.updateStream(p.s);
     const biome = getBiomeState(p.s, mode);
+    refreshEnvReflections(biome);
     track.animateWindmills(dt, biome.roughness);
     syncRiderTransforms(dt, steerPlayer, false);
 
