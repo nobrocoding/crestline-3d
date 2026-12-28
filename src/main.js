@@ -64,14 +64,20 @@ const btnPlayAgain = document.getElementById('btnPlayAgain');
 const btnSwitchMode = document.getElementById('btnSwitchMode');
 const btnMenuResult = document.getElementById('btnMenuResult');
 
-// Three.js Setup (ACES Filmic console tone mapping + mobile-adaptive pixel ratio)
+// Three.js Setup (ACES Filmic console tone mapping + mobile-adaptive pixel ratio & safe fallback)
 const isMobile = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
+} catch (err) {
+  document.body.innerHTML = `<div style="padding:32px;color:#fff;font-family:sans-serif;background:#101820;height:100vh"><h2>WebGL Unavailable</h2><p>${String(err)}</p></div>`;
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -107,27 +113,32 @@ const track = new TrackSystem(scene, textures, 'normal');
 const atmosphere = new Atmosphere(scene, textures);
 const audio = new SoundEngine();
 
-// Real-time PMREM Environment Reflection Map (gives crisp glossy sky/sun reflections on wet mud, puddles, bike rotors & blue fork knobs!)
-const pmrem = new THREE.PMREMGenerator(renderer);
+// Real-time PMREM Environment Reflection Map (safe try/catch so older WebGL/Android GPUs never fail!)
+let pmrem = null;
+try { pmrem = new THREE.PMREMGenerator(renderer); } catch (_) { pmrem = null; }
 let envRT = null;
 let lastEnvBiome = '';
 function refreshEnvReflections(biome) {
-  if (biome.id === lastEnvBiome && envRT) return;
-  lastEnvBiome = biome.id;
-  const envScene = new THREE.Scene();
-  const top = new THREE.Color(...biome.skyTop);
-  const bot = new THREE.Color(...biome.skyBot);
-  envScene.background = bot.clone().lerp(top, 0.45);
-  const sunBall = new THREE.Mesh(
-    new THREE.SphereGeometry(2.5, 12, 8),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(...biome.sunColor).multiplyScalar(biome.id === 'rain' ? 1.4 : 4.2) })
-  );
-  sunBall.position.set(14, 12, -24);
-  envScene.add(sunBall);
-  const nextRT = pmrem.fromScene(envScene, 0.04);
-  if (envRT) envRT.dispose();
-  envRT = nextRT;
-  scene.environment = envRT.texture;
+  if (!pmrem || (biome.id === lastEnvBiome && envRT)) return;
+  try {
+    lastEnvBiome = biome.id;
+    const envScene = new THREE.Scene();
+    const top = new THREE.Color(...biome.skyTop);
+    const bot = new THREE.Color(...biome.skyBot);
+    envScene.background = bot.clone().lerp(top, 0.45);
+    const sunBall = new THREE.Mesh(
+      new THREE.SphereGeometry(2.5, 12, 8),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(...biome.sunColor).multiplyScalar(biome.id === 'rain' ? 1.4 : 4.2) })
+    );
+    sunBall.position.set(14, 12, -24);
+    envScene.add(sunBall);
+    const nextRT = pmrem.fromScene(envScene, 0.04);
+    if (envRT) envRT.dispose();
+    envRT = nextRT;
+    scene.environment = envRT.texture;
+  } catch (_) {
+    pmrem = null;
+  }
 }
 refreshEnvReflections(getBiomeState(0, 'normal'));
 
@@ -989,6 +1000,11 @@ window.addEventListener('resize', () => {
   threeCam.aspect = w / h;
   threeCam.updateProjectionMatrix();
   renderer.setSize(w, h);
+});
+
+// Graceful runtime error handler so users never see a silent blank screen
+window.addEventListener('error', (ev) => {
+  console.error('Crestline error:', ev.message, ev.filename, ev.lineno);
 });
 
 showTitle();

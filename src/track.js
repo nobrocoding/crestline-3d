@@ -483,7 +483,7 @@ export class TrackSystem {
     geo.setIndex(indices);
     geo.computeVertexNormals();
 
-    this.textures.trailAO.channel = 1;
+    this.textures.trailAO.channel = 0;
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: this.textures.trailMap,
@@ -491,7 +491,7 @@ export class TrackSystem {
       normalScale: new THREE.Vector2(1.35, 1.35),
       roughnessMap: this.textures.trailRoughness,
       aoMap: this.textures.trailAO,
-      aoMapIntensity: 0.78,
+      aoMapIntensity: 0.72,
       roughness: 0.78,
       metalness: 0.04,
       side: THREE.DoubleSide
